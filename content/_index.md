@@ -21,4 +21,8 @@ I am currently working freelance, I have previously held these positions
 * Senior Research Fellow at Royal Holloway University of London
 * Research Fellow at University of Leeds
 
+Other links
+
+[My Google Scholar Profile](https://scholar.google.co.uk/citations?hl=en&user=tNFCG0oAAAAJ)
+
 ---
