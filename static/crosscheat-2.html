@@ -49,6 +49,8 @@ dd { margin: 0 0 0 20px; }
 .with-definitions .brief { display: block; }
 .with-definitions .open-box .brief { display: none; }
 </style>
+<script data-goatcounter="https://jbryden.goatcounter.com/count"
+        async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <main>
@@ -87,7 +89,7 @@ dd { margin: 0 0 0 20px; }
 <h2>How to use it</h2>
 <ul>
 <li>Type a letter for each square you have filled in.</li>
-<li>Type a full stop <kbd>.</kbd> or a question mark <kbd>?</kbd> for each empty square.</li>
+<li>Type a full stop <kbd>.</kbd> for each empty square. You can use <kbd>?</kbd> <kbd>*</kbd> or <kbd>_</kbd> instead. All four mean the same.</li>
 <li>If the answer has more than one word, or has a hyphen, type a space, <kbd>-</kbd> or <kbd>/</kbd> where the break comes. All three mean the same.</li>
 <li>To look up a word's meaning, type the whole word and press Enter.</li>
 <li>Answers appear below the box when you stop typing. Press Enter, or click Find answers, to jump down to them.</li>
@@ -103,7 +105,7 @@ dd { margin: 0 0 0 20px; }
 <details>
 <summary>About this page</summary>
 <div class="small">
-<p>The meanings are fetched from this website when you ask for them, so it needs the internet. What you type stays on this computer unless you press one of those.</p>
+<p>The meanings are fetched from this website when you ask for them, so it needs the internet. Visits are counted with GoatCounter, along with whether a visitor searched or opened a meaning. It uses no cookies, and the letters and words you type are not sent to it. What you type stays on this computer unless you press &ldquo;Look it up on the internet&rdquo;.</p>
 <p>Meanings: Wiktionary, en.wiktionary.org, by its contributors, under the Creative Commons Attribution-ShareAlike 4.0 licence (creativecommons.org/licenses/by-sa/4.0), extracted by Wiktextract, kaikki.org. We put up to four usual meanings first, shortened long ones, and left out vulgar ones and small places. Some sayings in the answers also come from Wiktionary. Where it has no entry, the one-line description is from Wikipedia, en.wikipedia.org, under the same licence.</p>
 <p>Crossword answers: <em>A Dataset of Cryptic Crossword Clues</em> by George Ho, cryptics.georgeho.org, under the Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0).</p>
 <p>Phrases: Ben Iscatus, <em>Crossword phrases</em>, &copy; Ben Iscatus 2008&ndash;2020; and Moby Words by Grady Ward, from Project Gutenberg.</p>
@@ -627695,6 +627697,7 @@ function definitionsButton() {
     var on = $("results").classList.toggle("with-definitions");
     b.textContent = on ? "Hide definitions" : "Show with definitions";
     b.setAttribute("aria-pressed", String(on));
+    if (on) countUse("meaning");
     if (on) document.querySelectorAll("#results .answers > li").forEach(addBrief);
   };
   return b;
@@ -627710,7 +627713,7 @@ function answerRow(a) {
   button.setAttribute("aria-expanded", "false");
   button.append(make("strong", "", a.word), make("span", "label", label(a)), open);
   button.onclick = function () {
-    if (box) { li.querySelector(".meaning").remove(); box = null; } else { li.append(meaningBox(a.word)); box = true; }
+    if (box) { li.querySelector(".meaning").remove(); box = null; } else { li.append(meaningBox(a.word)); box = true; countUse("meaning"); }
     li.classList.toggle("open-box", !!box);
     open.textContent = box ? "Hide meaning" : "Show meaning";
     button.setAttribute("aria-expanded", String(!!box));
@@ -627777,7 +627780,7 @@ function readBack() {
   var box = $("readback"), p = readPattern($("pattern").value);
   box.textContent = "";
   if (p.bad) {
-    box.append(make("p", "message", "Please take out the \u201c" + p.bad + "\u201d. Use only letters, a full stop or question mark for an empty square, and a space, - or / for a break."));
+    box.append(make("p", "message", "Please take out the \u201c" + p.bad + "\u201d. Use only letters, a . ? * or _ for an empty square, and a space, - or / for a break."));
     return null;
   }
   if (!p.parts.length) return null;
@@ -627801,6 +627804,15 @@ function readBack() {
 // `typing` is true when the answers appear by themselves after a pause. Then the cursor stays in
 // the box, nothing scrolls, and a pattern that fits nothing yet gets no message.
 var pause = null;
+// Counts, once per visit, that someone searched or opened a meaning. Only the fixed name is
+// sent, never what was typed. The offline page has no counter, so this does nothing there.
+var counted = {};
+function countUse(name) {
+  if (counted[name] || !window.goatcounter || !window.goatcounter.count) return;
+  counted[name] = true;
+  window.goatcounter.count({ path: "crosscheat-" + name, title: "Crosscheat: " + name, event: true });
+}
+
 function showAnswers(typing) {
   clearTimeout(pause);
   var parts = readBack(), results = $("results");
@@ -627814,6 +627826,7 @@ function showAnswers(typing) {
     return;
   }
   var found = find(parts);
+  countUse("search");
   if (typing && !found.exact.length && !found.loose.length) return;
   if (found.exact.length) {
     results.append(answerList(plural(found.exact.length, "answer") + (found.exact.length === 1 ? " fits" : " fit"),
