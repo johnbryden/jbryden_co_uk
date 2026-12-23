@@ -54,6 +54,7 @@ dd { margin: 0 0 0 20px; }
 <main>
 <h1>Crosscheat 2.0</h1>
 <p>Type the letters you already have. This page finds the answers that fit.</p>
+<p>You can also just use this to look up a word's meaning.</p>
 
 <form id="form">
 <label for="pattern">Your letters</label>
@@ -88,6 +89,8 @@ dd { margin: 0 0 0 20px; }
 <li>Type a letter for each square you have filled in.</li>
 <li>Type a full stop <kbd>.</kbd> or a question mark <kbd>?</kbd> for each empty square.</li>
 <li>If the answer has more than one word, or has a hyphen, type a space, <kbd>-</kbd> or <kbd>/</kbd> where the break comes. All three mean the same.</li>
+<li>To look up a word's meaning, type the whole word and press Enter.</li>
+<li>Answers appear below the box when you stop typing. Press Enter, or click Find answers, to jump down to them.</li>
 </ul>
 <p><strong>Try one.</strong> Click an example to see what happens:</p>
 <div class="buttons">
@@ -627567,33 +627570,29 @@ function whenReady(book, box, word, draw) {
   return box;
 }
 
-// Returns [main meanings, other meanings, similar words].
+// Returns [main meanings, other meanings].
 function lookUp(key, book) {
   var start = "\n" + key + "\t", at = book.text.indexOf(start);
-  if (at < 0) return [[], [], []];
+  if (at < 0) return [[], []];
   at += start.length;
   var line = book.text.slice(at, book.text.indexOf("\n", at));
-  return line[0] === "@" ? lookUp(line.slice(1), book) : [0, 1, 2].map(function (i) {
+  return line[0] === "@" ? lookUp(line.slice(1), book) : [0, 1].map(function (i) {
     var part = line.split("#")[i];
     return part ? part.split("|") : [];
   });
 }
 
-// The other meanings and similar words, including those of the word that a plural or past tense comes from.
-function extrasOf(key, book, seen) {
+// The other meanings, including those of the word that a plural or past tense comes from.
+function othersOf(key, book, seen) {
   seen = seen || [];
-  if (seen.indexOf(key) >= 0) return { others: [], similar: [] };
+  if (seen.indexOf(key) >= 0) return [];
   seen.push(key);
-  var found = lookUp(key, book), others = found[1], similar = found[2];
+  var found = lookUp(key, book), others = found[1];
   found[0].forEach(function (item) {
     var form = item.match(/^\^([^~]+)~/);
-    if (!form) return;
-    var base = extrasOf(form[1], book, seen);
-    others = others.concat(base.others);
-    similar = similar.concat(base.similar);
+    if (form) others = others.concat(othersOf(form[1], book, seen));
   });
-  var once = function (x, i, all) { return all.indexOf(x) === i; };
-  return { others: others.filter(once), similar: similar.filter(once) };
+  return others.filter(function (x, i, all) { return all.indexOf(x) === i; });
 }
 
 // Returns [{ text: "Plural of cavity", more: ["A hole or hollow..."] }]
@@ -627643,23 +627642,18 @@ function meaningBox(word) {
     });
     box.append(ul);
   }
-  var extras = extrasOf(word.replace(/-/g, " "), book);
-  if (extras.others.length) {
+  var others = othersOf(word.replace(/-/g, " "), book);
+  if (others.length) {
     box.append(make("p", "", "Less usual meanings. Crosswords often use these:"));
-    var rest = make("ul", "others"), more = make("button", "", "Show all " + extras.others.length + " less usual meanings");
-    var add = function (from, to) { extras.others.slice(from, to).forEach(function (m) { rest.append(make("li", "", m)); }); };
+    var rest = make("ul", "others"), more = make("button", "", "Show all " + others.length + " less usual meanings");
+    var add = function (from, to) { others.slice(from, to).forEach(function (m) { rest.append(make("li", "", m)); }); };
     add(0, SHORT_LIST);
     box.append(rest);
-    if (extras.others.length > SHORT_LIST) {
+    if (others.length > SHORT_LIST) {
       more.type = "button";
       more.onclick = function () { add(SHORT_LIST); more.remove(); };
       box.append(more);
     }
-  }
-  if (extras.similar.length) {
-    var line = make("p", "similar");
-    line.append(make("strong", "", "Similar words: "), extras.similar.join(", "));
-    box.append(line);
   }
   if (people.length) {
     box.append(make("p", "", people.length === 1 ? "Famous person with this name:" : "Famous people with this name:"));
@@ -627686,8 +627680,7 @@ function brief(word) {
     lines.push(m.more.length ? m.text.replace(/\.$/, "") + ": " + m.more[0] : m.text);
   });
   lines = lines.slice(0, 3).concat(peopleCalled(word, book).slice(0, lines.length ? 1 : 3));
-  var extras = extrasOf(word.replace(/-/g, " "), book), n = extras.others.length;
-  if (extras.similar.length) lines.push("Similar words: " + extras.similar.slice(0, 8).join(", "));
+  var n = othersOf(word.replace(/-/g, " "), book).length;
   if (n) lines.push("Click the answer for " + plural(n, "more meaning") + ".");
   if (!lines.length) lines = ["No meaning stored. Click the answer to look it up."];
   lines.forEach(function (t) { box.append(make("p", "", t)); });
@@ -627805,7 +627798,11 @@ function readBack() {
   return p.parts;
 }
 
-function showAnswers() {
+// `typing` is true when the answers appear by themselves after a pause. Then the cursor stays in
+// the box, nothing scrolls, and a pattern that fits nothing yet gets no message.
+var pause = null;
+function showAnswers(typing) {
+  clearTimeout(pause);
   var parts = readBack(), results = $("results");
   results.textContent = "";
   results.classList.remove("with-definitions");
@@ -627817,6 +627814,7 @@ function showAnswers() {
     return;
   }
   var found = find(parts);
+  if (typing && !found.exact.length && !found.loose.length) return;
   if (found.exact.length) {
     results.append(answerList(plural(found.exact.length, "answer") + (found.exact.length === 1 ? " fits" : " fit"),
       "The most likely is at the top. Click an answer to see its meaning.", found.exact));
@@ -627834,17 +627832,27 @@ function showAnswers() {
     results.append(answerList("Nearly fits: one word is different",
       "Sayings often have more than one version. In these, one word does not fit your squares, but the rest do.", close));
   $("key").hidden = !(found.exact.length || found.loose.length || close.length);
+  // A whole word with no empty squares is being looked up, so open its meaning.
+  // Not while typing: online that would fetch meanings for every pause on the way to a longer word.
+  if (!typing && found.exact.length && parts.join("").indexOf(".") < 0) results.querySelector(".answer").click();
   var top = results.querySelector("h2");
   var tools = make("div", "buttons");
   if (results.querySelector(".answer")) tools.append(definitionsButton());
   tools.append(changeButton(), againButton());
   top.after(tools);
+  if (typing) return;
   top.focus({ preventScroll: true });
   top.scrollIntoView();
 }
 
 $("form").onsubmit = function (e) { e.preventDefault(); showAnswers(); };
-$("pattern").oninput = function () { readBack(); $("results").textContent = ""; $("key").hidden = true; };
+$("pattern").oninput = function () {
+  clearTimeout(pause);
+  var parts = readBack();
+  $("results").textContent = "";
+  $("key").hidden = true;
+  if (parts) pause = setTimeout(showAnswers, 500, true);
+};
 if (!ONLINE_BOOKS) bookFor("");
 $("again").onclick = startAgain;
 $("find").disabled = false;
